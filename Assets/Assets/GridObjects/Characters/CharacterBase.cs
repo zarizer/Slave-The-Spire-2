@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
+using UnityEngine.UI;
 using UnityEngine.UIElements;
 
 public class CharacterBase : ObjectBase
@@ -64,6 +65,7 @@ public class CharacterBase : ObjectBase
     public List<Roll> CurrentRolls = new List<Roll>();
 
     public bool is_custom_secondary_stats = false;
+    public bool is_boss = false;
 
     public List<GridCell> TargetedCells;
     
@@ -249,14 +251,18 @@ public class CharacterBase : ObjectBase
             skills_description += passive.Description + "\n\n";
         }
     }
-    public virtual void GetDamage(Damage damage, bool silent = true)
+    public virtual void GetDamage(Damage damage, out bool is_kill, bool silent = true)
     {
+        is_kill = false;
         int pre_hp = cur_hp;
-        if (object_ == null) return;
+        if (object_ == null)
+        {
+             return;
+        }
         Debug.Log(object_);
         int dmg = GetRealDamage(damage);
         damage.damage = dmg;
-
+        if (!silent) OnTryGetDamage(ResoursesDict.GetClass<BattleMain>().current_field, damage);
         if (damage.element != Element.True)
         {
             int cur_dmg = dmg - cur_def;
@@ -280,6 +286,7 @@ public class CharacterBase : ObjectBase
         if (!silent) OnGetDamage(ResoursesDict.GetClass<BattleMain>().current_field, damage);
         if (cur_hp <= 0 && pre_hp > 0)
         {
+            is_kill = true;
             Death(damage);
         }
     } 
@@ -420,6 +427,18 @@ public class CharacterBase : ObjectBase
         }
     }
 
+    public virtual void OnTryGetDamage(GridField field_data, Damage dmg)
+    {
+        foreach (var passive in passives)
+        {
+            passive.OnTryGetDamage(field_data, dmg);
+        }
+        foreach (var effect in effects)
+        {
+            effect.OnTryGetDamage(field_data, dmg);
+        }
+    }
+
     public virtual void OnAttack(GridField field_data, CharacterBase target, Damage dmg) 
     {
         foreach (var passive in passives)
@@ -457,6 +476,8 @@ public class CharacterBase : ObjectBase
 
     public virtual void OnBattleStart(GridField field_data)
     {
+        effects.Clear();
+        object_.GetComponent<GridCharacter>().UpdateEffectIcons();
         foreach (var passive in passives)
         {
             passive.OnBattleStart(field_data);
@@ -514,6 +535,18 @@ public class CharacterBase : ObjectBase
         {
             object_.GetComponent<GriddableObject>().UpdateRollsUI();
         }
+    }
+
+    public Roll GetFirstAttackRoll()
+    {
+        foreach (Roll roll in CurrentRolls)
+        {
+            if (roll.rollType == RollType.Atk)
+            {
+                return roll;
+            }
+        }
+        return null;
     }
 }
 

@@ -44,7 +44,7 @@ public class GridObstacle : GriddableObject
     public override CharacterBase GetCharacter() { return obstacle_; }
     public override void GetDamage(Damage damage)
     {
-        obstacle_.GetDamage(damage);
+        obstacle_.GetDamage(damage, out bool is_kill);
     }
 
 }

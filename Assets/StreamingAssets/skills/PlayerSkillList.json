@@ -680,7 +680,7 @@
 		  "rollRadius": "TargetRadius",
 		  "radius": 1,
 		  "element": "Water",
-		  "description": "За каждые 100 кровопотери на себе, повторяет этот кубик с силой увеличенной на 2, и радиусом увеличенным на 1",
+		  "description": "За каждые 100 кровопотери на себе, повторяет этот кубик с силой увеличенной на 2. Эффект срабатывает только 1 раз",
 			"specialEffects": [
 			{
 			  "effectType": "Custom",
@@ -720,6 +720,111 @@
 			  "duration": 0,
 			  "chance": 100,
 			  "CustomId": 5,
+			}]
+		  
+		}
+	  ]
+	},
+	{
+	  "id": 22,
+	  "name": "удар лапой",
+	  "rollDist": "StLine",
+	  "dist": 2,
+	  "energy": -5,
+	  "maxUseCount": 2,
+	  "rolls": [
+		{
+		  "minRoll": 4,
+		  "maxRoll": 6,
+		  "rollType": "Atk",
+		  "rollRadius": "Single",
+		  "radius": 1,
+		  "element": "Light",
+		  "description": "Удар милой лапкой",
+			"specialEffects": []
+		  
+		}
+	  ]
+	},
+	{
+	  "id": 23,
+	  "name": "круговая атака хвостом",
+	  "rollDist": "Radius",
+	  "dist": 2,
+	  "energy": 10,
+	  "maxUseCount": 2,
+	  "rolls": [
+		{
+		  "minRoll": 6,
+		  "maxRoll": 9,
+		  "rollType": "Atk",
+		  "rollRadius": "PlayerRadius",
+		  "radius": 2,
+		  "element": "None",
+		  "description": "При нанесении урона накладывает заморозку длительностью 1",
+			"specialEffects": [{
+			  "effectType": "ApplyStatus",
+			  "target": "Target",
+			  "trigger": "OnHit",
+			  "value": 1,
+			  "duration": 1,
+			  "chance": 100,
+			  "statusId": 4
+			}]
+		  
+		}
+	  ]
+	},
+	{
+	  "id": 24,
+	  "name": "натура хищника",
+	  "rollDist": "StLine",
+	  "dist": 2,
+	  "energy": 20,
+	  "maxUseCount": 10,
+	  "rolls": [
+		{
+		  "minRoll": 8,
+		  "maxRoll": 14,
+		  "rollType": "Atk",
+		  "rollRadius": "Single",
+		  "radius": 2,
+		  "element": "Darkness",
+		  "description": "При устранении цели, МейМей получает 30 энергии и восстанавливает 3 скорости",
+			"specialEffects": [{
+			  "effectType": "Moves",
+			  "target": "Target",
+			  "trigger": "OnHit",
+			  "value": 1,
+			  "duration": 1,
+			  "chance": 100,
+			}]
+		  
+		}
+	  ]
+	},
+	{
+	  "id": 25,
+	  "name": "мяу",
+	  "rollDist": "StLine",
+	  "dist": 2,
+	  "energy": 20,
+	  "maxUseCount": 10,
+	  "rolls": [
+		{
+		  "minRoll": 0,
+		  "maxRoll": 0,
+		  "IsScaling": false,
+		  "rollType": "Atk",
+		  "rollRadius": "Single",
+		  "radius": 2,
+		  "element": "Light",
+		  "description": "Отменяет последний эффект цели",
+			"specialEffects": [{
+			  "effectType": "ClearLastEffect",
+			  "value": 1,
+			  "trigger": "OnUse",
+			  
 			}]
 		  
 		}

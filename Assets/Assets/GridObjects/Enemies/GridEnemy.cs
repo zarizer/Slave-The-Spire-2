@@ -141,7 +141,7 @@ public class GridEnemy : GriddableObject
 
     public override void GetDamage(Damage damage) 
     {
-        enemy_.GetDamage(damage);
+        enemy_.GetDamage(damage, out bool is_kill);
         if (damage.damage > 0)
         {
             BattleMain.GainSwaga(4); ;

@@ -24,6 +24,7 @@ public static class DataDicts
         { 2, typeof(Salty) },
         { 3, typeof(DisignCutie) },
         { 4, typeof(BloodGot) },
+        { 5, typeof(MeiMei) },
     };
 
     public static Dictionary<int, Type> EnemyTypes = new Dictionary<int, Type>()
@@ -95,6 +96,9 @@ public static class DataDicts
         {27, typeof(PassiveBloodGot1) },
         {28, typeof(PassiveBloodGot2) },
         {29, typeof(PassiveBloodGot3) },
+        {30, typeof(PassiveMeiMei1) },
+        {31, typeof(PassiveMeiMei2) },
+        {32, typeof(PassiveMeiMei3) },
     };
 
     public static Dictionary<int, Type> EffectTypes = new Dictionary<int, Type>()
@@ -103,6 +107,7 @@ public static class DataDicts
         {1, typeof(EffectBurn) },
         {2, typeof(EffectHealProcentBySource) },
         {3, typeof(EffectSteam) },
+        {4, typeof(EffectFreeze) },
         {100, typeof(EffectBloodLoss) },
         {1001, typeof(EffectPowerUp) },
         {1002, typeof(EffectPowerDown) },

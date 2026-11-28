@@ -500,10 +500,12 @@ public class CameraController : MonoBehaviour
             freecam_mode = !freecam_mode;
             if (freecam_mode)
             {
+                CurrentMovement = new FreeControl();
                 CurrentControlData.CameraXSave = Camera.transform.localRotation.x;
             }
             else
             {
+                CurrentMovement = new MainControl();
                 Camera.transform.localRotation = new Quaternion(CurrentControlData.CameraXSave, 0, 0, 0);
             }
         }

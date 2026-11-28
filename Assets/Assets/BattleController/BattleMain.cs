@@ -184,6 +184,7 @@ public class BattleMain : MonoBehaviour
     {
         CurrentLevelId = level_id;
         StartBattle();
+        UpdateCharacetrEffects();
     }
 
     [ContextMenu("StopCode")]
@@ -336,7 +337,7 @@ public class BattleMain : MonoBehaviour
     private IEnumerator MakeFightInternal(GriddableObject attacker, Roll roll, List<GriddableObject> Targets, bool isEnemyAttacker)
     {
         ApplyPassivesToRoll(attacker, roll);
-        ProcessOnUseEffects(roll.skill, attacker.GetCharacter(), null);
+        ProcessOnUseEffects(roll, attacker.GetCharacter(), null);
 
         int attackerRollValue = roll.GetRoll();
 
@@ -755,12 +756,13 @@ public class BattleMain : MonoBehaviour
         {
             var result = results[i];
             var target = result.target;
-
+            bool is_kill = false;
             if (result.isHit)
             {
                 int finalDamage = result.damage.damage;
 
-                target.GetCharacter().GetDamage(result.damage);
+                target.GetCharacter().GetDamage(result.damage, out is_kill);
+                result.context.IsKill = is_kill;
             }
             else if (result.isMiss && result.targetRoll != null && result.targetRoll.rollType != RollType.Def)
             {
@@ -841,33 +843,42 @@ public class BattleMain : MonoBehaviour
             character.GetCharacter().CurrentRolls.RemoveAt(0);
             character.UpdateRollsUI();
         }
+        while (character.GetCharacter().GetFirstAttackRoll() != null)
+        {
+            var char_roll = character.GetCharacter().GetFirstAttackRoll();
+            char_roll.skill.character = character.GetCharacter();
+
+            yield return MakeFightInternal(character, char_roll, Targets, false);
+
+            character.GetCharacter().CurrentRolls.Remove(char_roll);
+            character.UpdateRollsUI();
+        }
     }
     public IEnumerator MakeFightEnemy(GridEnemy enemy, Roll roll, List<GriddableObject> Targets)
     {
         yield return MakeFightInternal(enemy, roll, Targets, true);
         yield return new WaitForSeconds(0.33f * ProfileManager.profile.roll_speed);
     }
-    private void ProcessOnUseEffects(PlayerSkill skill, CharacterBase caster, CharacterBase target)
+    private void ProcessOnUseEffects(Roll roll, CharacterBase caster, CharacterBase target)
     {
-        if (skill == null) return;
 
-        foreach (Roll roll in skill.rolls)
+
+
+        RollContext context = new RollContext();
+        context.Attacker = caster;
+        context.Defender = target;
+        context.IsHit = false;
+        context.IsMiss = false;
+        context.IsCrit = false;
+        context.InitialRoll = roll;
+
+        foreach (var effect in roll.effects)
         {
-            RollContext context = new RollContext();
-            context.Attacker = caster;
-            context.Defender = target;
-            context.IsHit = false;
-            context.IsMiss = false;
-            context.IsCrit = false;
-            context.InitialRoll = roll;
-
-            foreach (var effect in roll.effects)
+            if (effect.triggerType == TriggerType.OnUse)
             {
-                if (effect.triggerType == TriggerType.OnUse)
-                {
-                    effect.Execute(caster, target, context);
-                }
+                effect.Execute(caster, target, context);
             }
+            
         }
     }
     void GetRolls(out int p1, out int p2, Roll roll1, Roll roll2)
@@ -1161,6 +1172,14 @@ public class BattleMain : MonoBehaviour
         foreach (var passive in character.passives)
         {
             passive.OnRoll(current_field, roll);
+        }
+    }
+
+    public void UpdateCharacetrEffects()
+    {
+        foreach (var character in current_field.GridCharacters)
+        {
+            character.GetCharacter().effects.Clear();
         }
     }
 }

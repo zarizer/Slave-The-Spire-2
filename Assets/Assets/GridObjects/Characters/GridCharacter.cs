@@ -150,7 +150,7 @@ public class GridCharacter : GriddableObject
 
     public override void GetDamage(Damage damage)
     {
-        character_.GetDamage(damage);
+        character_.GetDamage(damage, out bool is_kill);
         if (damage.damage > 0)
         {
             BattleMain.GainSwaga(8);

@@ -70,7 +70,7 @@ public class PassiveMain3 : Passive
         base.OnBattleStart(field);
         if (dmg.element == Element.light)
         {
-            target.GetDamage(new Damage((int)Value, Element.True, character));
+            target.GetDamage(new Damage((int)Value, Element.True, character), out bool is_kill);
         }
     }
 
@@ -117,7 +117,7 @@ public class PassiveVosh2 : Passive
     {
         base.OnBattleStart(field);
         if (dmg.from == null) return;
-        dmg.from.GetDamage(new Damage((int)Value, Element.water, character));
+        dmg.from.GetDamage(new Damage((int)Value, Element.water, character), out bool is_kill);
     }
 
     public override void UpdateAccourdingToLevel()
@@ -142,7 +142,7 @@ public class PassiveWitch1 : Passive
         if (dmg.from != null)
         {
             Damage damage = new Damage(3 * character.energy, Element.dendro, character);
-            dmg.from.GetDamage(damage);
+            dmg.from.GetDamage(damage, out bool is_kill);
         }
     }
 
@@ -328,7 +328,7 @@ public class PassiveSalty2 : Passive
     {
         base.OnTurnStart(field);
         character.cur_dmg_k += Value;
-        character.GetDamage(new Damage((int)(Value * 500), Element.None, character));
+        character.GetDamage(new Damage((int)(Value * 500), Element.None, character), out bool is_kill);
     }
 
     public override void UpdateAccourdingToLevel()
@@ -399,7 +399,7 @@ public class PassiveSniper2 : Passive
     {
         base.OnDealDamage(field, dmg, target);
         int k = character.cur_energy / 2;
-        target.GetDamage(new Damage((int)Value, Element.water, character), true);
+        target.GetDamage(new Damage((int)Value, Element.water, character), out bool is_kill, true);
         character.cur_energy -= k;
     }
 
@@ -589,7 +589,7 @@ public class PassiveDisignCutie3 : Passive
             GridCharacter.ApplyBattleEffect(DataDicts.EffectTypes[1004], (int)Value, 2, dmg.from, character);
             GridCharacter.ApplyBattleEffect(DataDicts.EffectTypes[1002], (int)Value, 2, dmg.from, character);
             GridCharacter.ApplyBattleEffect(DataDicts.EffectTypes[1006], (int)Value, 0, dmg.from, character);
-            g.GetCharacter().GetDamage(new Damage(20, Element.darkness, character));
+            g.GetCharacter().GetDamage(new Damage(20, Element.darkness, character), out bool is_kill);
         }
     }
 
@@ -833,5 +833,72 @@ public class PassiveBloodGot3 : Passive
     {
         base.UpdateAccourdingToLevel();
         Value = 10 + level * 10;
+    }
+}
+
+public class PassiveMeiMei1 : Passive
+{
+    public override void Init()
+    {
+        base.Init();
+        Name = "Крепкое тело";
+        Description = $"Любой получаемый урон снижен на {Value}";
+    }
+
+    public override void OnTryGetDamage(GridField field, Damage dmg)
+    {
+        dmg.damage -= (int)Value;
+        base.OnTryGetDamage(field, dmg);
+    }
+
+    public override void UpdateAccourdingToLevel()
+    {
+        base.UpdateAccourdingToLevel();
+        Value = level;
+    }
+}
+
+public class PassiveMeiMei2 : Passive
+{
+    public override void Init()
+    {
+        base.Init();
+        Name = "Холодрыга";
+        Description = $"В начале хода все противники получают заморозку длительности 1";
+    }
+
+    public override void OnTurnStart(GridField field)
+    {
+        foreach (var enemy in field.GridEnemies)
+        {
+            GridCharacter.ApplyBattleEffect(DataDicts.EffectTypes[4], 1, 1, enemy.GetCharacter(), character);
+        }
+    }
+
+    public override void UpdateAccourdingToLevel()
+    {
+        base.UpdateAccourdingToLevel();
+        Value = level;
+    }
+}
+
+public class PassiveMeiMei3 : Passive
+{
+    public override void Init()
+    {
+        base.Init();
+        Name = "Холодная шерсть";
+        Description = $"При получении урона, атакующий получает заморозку длительность {Value}";
+    }
+
+    public override void OnGetDamage(GridField field, Damage dmg)
+    {
+            GridCharacter.ApplyBattleEffect(DataDicts.EffectTypes[4], 1, 1, dmg.from, character);
+    }
+
+    public override void UpdateAccourdingToLevel()
+    {
+        base.UpdateAccourdingToLevel();
+        Value = 1 + level / 2;
     }
 }

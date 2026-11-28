@@ -214,7 +214,7 @@ public class Roll
         return power;
     }
 
-    public Roll(Roll other)
+    public Roll(Roll other, bool whithout_effects = false)
     {
         minRoll = other.minRoll;
         maxRoll = other.maxRoll;
@@ -227,9 +227,12 @@ public class Roll
         selfDamage = other.selfDamage;
         targetable = other.targetable;
         IsBuff = other.IsBuff;
-        foreach (var effect in other.effects)
+        if (!whithout_effects)
         {
-            effects.Add(effect);
+            foreach (var effect in other.effects)
+            {
+                effects.Add(effect);
+            }
         }
         MakeDamagePositions();
     }

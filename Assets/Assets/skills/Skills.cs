@@ -213,6 +213,8 @@ public enum EffectType
     Defence,            // Даёт статическую защиту
     Energy,             // Даёт эренгию
     Moves,              // Даёт скорость
+    ClearLastEffect,
+    ClearFirstEffect,
     //ModifyStat,        // Изменение статов
     ModifyDamage,      // Изменение урона
     //ModifyCooldown,    // Изменение кулдауна
@@ -244,6 +246,7 @@ public enum TargetType
 
 public enum TriggerType
 {
+    OnKill,
     OnHit,
     OnMiss,
     OnTarget,
@@ -256,6 +259,8 @@ public enum TriggerType
 [System.Serializable]
 public class SkillEffect
 {
+    bool executed_in_loop = false;
+
     public Roll roll;
     public int id;                      // ID эффекта
     public EffectType effectType;       // Тип эффекта
@@ -308,6 +313,9 @@ public class SkillEffect
 
             case TriggerType.OnTarget:
                 return true;
+
+            case TriggerType.OnKill:
+                return context.IsKill;
 
             case TriggerType.OnUse:
                 return true; // OnUse всегда срабатывает при использовании
@@ -450,21 +458,27 @@ public class SkillEffect
             case EffectType.ModifyDamage:
                 ModifyDamage(target);
                 break;
-                /*case EffectType.ModifyStat:
-                    ModifyStat(target);
-                    break;
-                
-                case EffectType.ModifyCooldown:
-                    ModifyCooldown(target);
-                    break;
-                case EffectType.AddResource:
-                    AddResource(target);
-                    break;
-                case EffectType.RemoveResource:
-                    RemoveResource(target);
-                    break;
-                */
-                case EffectType.Summon:
+            case EffectType.ClearFirstEffect:
+                ClearFirstEffect(target);
+                break;
+            case EffectType.ClearLastEffect:
+                ClearLastEffect(target);
+                break;
+            /*case EffectType.ModifyStat:
+                ModifyStat(target);
+                break;
+
+            case EffectType.ModifyCooldown:
+                ModifyCooldown(target);
+                break;
+            case EffectType.AddResource:
+                AddResource(target);
+                break;
+            case EffectType.RemoveResource:
+                RemoveResource(target);
+                break;
+            */
+            case EffectType.Summon:
                     SummonUnit(caster, context);
                     break;
                 /*
@@ -516,7 +530,7 @@ public class SkillEffect
     private void DamageTarget(CharacterBase caster, CharacterBase target)
     {
         Damage damage = new Damage(value, element, caster);
-        target.GetDamage(damage);
+        target.GetDamage(damage, out bool is_kill);
     }
 
     private void HealPercent(CharacterBase caster, CharacterBase target)
@@ -590,7 +604,28 @@ public class SkillEffect
             }
         }
     }
-
+    private void ClearLastEffect(CharacterBase target)
+    {
+        for (int i = 0; i < value; i++)
+        {
+            if (target.effects.Count > 0)
+            {
+                target.effects.RemoveAt(target.effects.Count-1);
+                target.GetGridCharacer().UpdateEffectIcons();
+            }
+        }
+    }
+    private void ClearFirstEffect(CharacterBase target)
+    {
+        for (int i = 0; i < value; i++)
+        {
+            if (target.effects.Count > 0)
+            {
+                target.effects.RemoveAt(0);
+                target.GetGridCharacer().UpdateEffectIcons();
+            }
+        }
+    }
     private void TeleportUnit(CharacterBase target)
     {
         Debug.Log($"Teleporting {target.name}");
@@ -624,6 +659,8 @@ public class SkillEffect
 
     private void ExecuteCustomEffect(CharacterBase caster, CharacterBase target, RollContext context)
     {
+        if (executed_in_loop) { return; }
+        executed_in_loop = true;
         Debug.Log($"Executing custom effect {customId} on {target.name}");
         if (customId == 0)
         {
@@ -671,11 +708,13 @@ public class SkillEffect
                     context.InitialRoll.maxRoll + i * 2,
                     context.InitialRoll.rollType,
                     context.InitialRoll.rollRadius,
-                    context.InitialRoll.radius + i,
+                    context.InitialRoll.radius,
                     context.InitialRoll.element,
                     "",
                     context.InitialRoll.skill);
+                roll.MakeDamagePositions();
                 caster.GetExtraRoll(roll);
+                i++;
             }
         }
 
@@ -686,6 +725,8 @@ public class SkillEffect
             caster.cur_hp -= (int)amount;
             GridCharacter.ApplyBattleEffect(typeof(EffectBloodLoss), global_loss_percent, 1, caster, caster);
         }
+
+        executed_in_loop = false;
     }
 }
 
@@ -704,4 +745,6 @@ public class RollContext
     public GridCell TargetCell { get; set; }
 
     public Roll InitialRoll { get; set; }
+
+    public bool IsKill { get; set; }
 }

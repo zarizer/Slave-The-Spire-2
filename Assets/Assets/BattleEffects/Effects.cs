@@ -19,7 +19,7 @@ public class EffectPoison : BattleEffect
         float two = one * power;
         int three = (int)two;
         var damage = new Damage(three, Element.dendro, source);
-        character.GetDamage(damage);
+        character.GetDamage(damage, out bool is_kill);
     }
 
 };
@@ -38,7 +38,8 @@ public class EffectBurn : BattleEffect
     {
         base.OnTurnEnd(field);
         var damage = new Damage(power, Element.fire, source);
-        character.GetDamage(damage);
+
+        character.GetDamage(damage, out bool is_kill);
     }
 
 };
@@ -186,7 +187,7 @@ public class EffectSteam : BattleEffect
     public override void OnGetDamage(GridField field, Damage dmg)
     {
         base.OnGetDamage(field, dmg);
-        character.GetDamage(new Damage(power, Element.water, source), true);
+        character.GetDamage(new Damage(power, Element.water, source), out bool is_kill, true);
         if (dmg.damage > power) { duration--; GridCharacter.TryUpdateEffectIcons(character.object_.GetComponent<GriddableObject>()); }
     }
 
@@ -213,4 +214,39 @@ public class EffectBloodLoss : BattleEffect
         duration = 6;
     }
 
+};
+
+public class EffectFreeze : BattleEffect
+{
+    public override void Init()
+    {
+        image_name = "freeze.png"; //важно чтобы было раньше чем base.Init()
+        base.Init();
+        name = "мороз";
+        description = $"Если длительность этого эффекта 7 или выше, в начале хода, он сбрасывается, а отморозок не получает кубики (если он не босс, боссы теряют всю скорость), эффект не сбрасывается в начале хода";
+    }
+
+    public override void OnTurnStart(GridField field)
+    {
+        if (this.duration >= 7)
+        {
+            if (character.is_boss)
+            {
+                character.moves = 0;
+            }
+            else
+            {
+                character.CurrentRolls.Clear();
+                character.GetGridCharacer().AttackRolls.Clear();
+                character.GetGridCharacer().CurrentSkillRolls.Clear();
+                character.GetGridCharacer().DefenceRolls.Clear();
+                character.GetGridCharacer().UpdateRollsUI();
+            }
+        }
+    }
+
+    public override void OnApply(GridField field, BattleEffect effect, int ex_power, int ex_duration, bool is_continue)
+    {
+        power = 1;
+    }
 };

@@ -31,6 +31,8 @@ public class Passive
 
     virtual public void OnGetDamage(GridField field, Damage dmg) { }
 
+    virtual public void OnTryGetDamage(GridField field, Damage dmg) { }
+
     virtual public void OnGetHeal(GridField field) { }
 
     virtual public void OnGetDefense(GridField field) { }
