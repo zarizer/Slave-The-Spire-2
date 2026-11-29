@@ -5,16 +5,11 @@ using UnityEngine;
 public class TrashManager : MonoBehaviour
 {
 
-    void Start()
+    private void FixedUpdate()
     {
-        
-    }
-
-    void FixedUpdate()
-    {
-       foreach (Transform t in transform)
-       {
-           Destroy(t.gameObject);
-       } 
+        foreach (Transform child in transform)
+        {
+            Destroy(child.gameObject);
+        }
     }
 }

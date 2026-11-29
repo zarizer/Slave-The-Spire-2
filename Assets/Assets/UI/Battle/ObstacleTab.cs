@@ -53,9 +53,15 @@ public class ObstacleTabController : TabController
             gameObject.SetActive(false);
             return;
         }
-        if (CameraController.Target.gameObject.GetComponent<GriddableObject>() == null) return;
-        CharacterBase character = CameraController.Target.gameObject.GetComponent<GriddableObject>().GetCharacter();
+        if (CameraController == null || CameraController.Target == null) return;
+
+        GriddableObject griddableObject = CameraController.Target.GetComponent<GriddableObject>();
+        if (griddableObject == null) return;
+
+        CharacterBase character = griddableObject.GetCharacter();
         if (character == null) return;
+        ObstacleBase obstacle = character as ObstacleBase;
+        if (obstacle == null) return;
         gameObject.SetActive(true);
         name_text.text = character.name;
         lv_text.text = "lv " + character.level;
@@ -64,13 +70,13 @@ public class ObstacleTabController : TabController
         
         energy_text.text = character.cur_energy.ToString();
         atk_text.text = character.cur_dmg_k.ToString();
-        if (((ObstacleBase)character).is_showing_passives)
+        if (obstacle.is_showing_passives)
         {
             description_text.text = character.skills_description;
         }
         else 
         {
-            description_text.text = ((ObstacleBase)character).description;
+            description_text.text = obstacle.description;
         }
 
         None_k_text.text = character.none_k.ToString();
@@ -80,12 +86,12 @@ public class ObstacleTabController : TabController
         Light_k_text.text = character.light_k.ToString();
         Darkness_k_text.text = character.darkness_k.ToString();
 
-        MakeSkillText(1, skill1_uses, (ObstacleBase)character);
-        MakeSkillText(2, skill2_uses, (ObstacleBase)character);
-        MakeSkillText(3, skill3_uses, (ObstacleBase)character);
-        MakeSkillText(4, skill4_uses, (ObstacleBase)character);
+        MakeSkillText(1, skill1_uses, obstacle);
+        MakeSkillText(2, skill2_uses, obstacle);
+        MakeSkillText(3, skill3_uses, obstacle);
+        MakeSkillText(4, skill4_uses, obstacle);
 
-        if (((ObstacleBase)character).Destroyable == false) 
+        if (!obstacle.Destroyable)
         {
             def_text.text = "-";
             hp_text.text = "-";
@@ -97,17 +103,25 @@ public class ObstacleTabController : TabController
             Darkness_k_text.text = "-";
         }
 
-        for (int i = 0; i < 4; i++)
+        if (skill_list == null) return;
+
+        for (int i = 0; i < Mathf.Min(4, skill_list.Count); i++)
         {
+            if (skill_list[i] == null) continue;
             skill_list[i].SetActive(false);
-            if (i < ((ObstacleBase)character).InteractVariants) skill_list[i].SetActive(true);
+            if (i < obstacle.InteractVariants) skill_list[i].SetActive(true);
         }
     }
 
     public void OnstacleActivate(int skill_num)
     {
-        GridField field = CameraController.Target.GetComponent<GridObstacle>().field_;
-        var obstacle = (ObstacleBase)CameraController.Target.GetComponent<GridObstacle>().GetCharacter();
+        if (CameraController == null || CameraController.Target == null) return;
+        GridObstacle gridObstacle = CameraController.Target.GetComponent<GridObstacle>();
+        if (gridObstacle == null) return;
+
+        GridField field = gridObstacle.field_;
+        ObstacleBase obstacle = gridObstacle.GetCharacter() as ObstacleBase;
+        if (obstacle == null || field == null) return;
         
         if (obstacle.cur_use_count <= 0) return; 
         if (skill_num == 1 && obstacle.InteractReq1(field))

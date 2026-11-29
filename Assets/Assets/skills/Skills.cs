@@ -73,6 +73,7 @@ public class Skills
             
             roll.maxRoll = roll_obj["maxRoll"].Value<int>();
             roll.skill = skill;
+            // The data flag is a self-damage prohibition: 1 blocks self-damage.
             if (roll_obj["selfDamage"] == null || roll_obj["selfDamage"].Value<int>() == 1)
             {
                 roll.selfDamage = true;

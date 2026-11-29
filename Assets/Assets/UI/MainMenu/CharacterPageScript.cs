@@ -24,17 +24,6 @@ public class CharacterPageScript : MonoBehaviour
     public TextMeshProUGUI Darkness_k_text;
     public TextMeshProUGUI XpNeedText;
     public TextMeshProUGUI XpHasText;
-    void Start()
-    {
-        
-    }
-
-
-    void Update()
-    {
-        
-    }
-
     private void OnEnable()
     {
 
@@ -43,8 +32,20 @@ public class CharacterPageScript : MonoBehaviour
 
     public void OnUpgrade()
     {
-        if (character.level >= 100) { ResoursesDict.GetClass<SoundMain>().Restrict();  Debug.Log(222); return; }
-        if (character.GetXpTicketAmountToUpgrade() > InventoryManager.GetItemCount(Item.xp_ticket)) { ResoursesDict.GetClass<SoundMain>().Restrict(); Debug.Log(333); return; }
+        if (character == null) return;
+
+        if (character.level >= 100)
+        {
+            ResoursesDict.GetClass<SoundMain>().Restrict();
+            return;
+        }
+
+        if (character.GetXpTicketAmountToUpgrade() > InventoryManager.GetItemCount(Item.xp_ticket))
+        {
+            ResoursesDict.GetClass<SoundMain>().Restrict();
+            return;
+        }
+
         ResoursesDict.GetClass<SoundMain>().Accept();
         InventoryManager.RemoveItem(Item.xp_ticket, character.GetXpTicketAmountToUpgrade());
         character.level++;
@@ -54,7 +55,7 @@ public class CharacterPageScript : MonoBehaviour
         UpdateData();
     }
 
-    void UpdateXtText()
+    private void UpdateXtText()
     {
         XpHasText.text = InventoryManager.GetItemCount(Item.xp_ticket).ToString();
         XpNeedText.text = character.GetXpTicketAmountToUpgrade().ToString();
@@ -62,11 +63,17 @@ public class CharacterPageScript : MonoBehaviour
 
     public void UpdateData()
     {
-        character.CreateStatsAccourdingToLevel();
         if (character == null) return;
+        character.CreateStatsAccourdingToLevel();
         gameObject.SetActive(true);
-        if (character.id == 0) { name_text.text = ProfileManager.profile.name; }
-        else { name_text.text = character.name; }
+        if (character.id == 0)
+        {
+            name_text.text = ProfileManager.profile.name;
+        }
+        else
+        {
+            name_text.text = character.name;
+        }
         lv_text.text = "lv " + character.level;
         hp_text.text = character.cur_hp + " / " + character.start_hp;
         def_text.text = character.cur_def.ToString();
@@ -74,8 +81,14 @@ public class CharacterPageScript : MonoBehaviour
         energy_text.text = character.cur_energy.ToString();
         atk_text.text = character.cur_dmg_k.ToString();
 
-        if (character.id == 0) { character_icon.texture = ProfileManager.profile_picture; }
-        else { character_icon.texture = IconManager.PlayerIcons[character.id].texture; }
+        if (character.id == 0)
+        {
+            character_icon.texture = ProfileManager.profile_picture;
+        }
+        else
+        {
+            character_icon.texture = IconManager.PlayerIcons[character.id].texture;
+        }
 
         //MakeSkillText(1, skill1_energy, skill1_uses, character);
         //MakeSkillText(2, skill2_energy, skill2_uses, character);

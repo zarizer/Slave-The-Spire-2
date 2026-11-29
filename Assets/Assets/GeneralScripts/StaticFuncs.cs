@@ -5,12 +5,15 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 
-class StaticFuncs : MonoBehaviour
+static class StaticFuncs
 {
     public static void DestroyChildren(Transform obj)
     {
         List<GameObject> children = new List<GameObject>();
-        if (obj == null) return;
+        if (obj == null)
+        {
+            return;
+        }
         for (int i = 0; i < obj.transform.childCount; i++)
         {
             children.Add(obj.transform.GetChild(i).gameObject);
@@ -24,24 +27,43 @@ class StaticFuncs : MonoBehaviour
 
     public static void DestroySingle(Transform obj)
     {
+        if (obj == null)
+        {
+            return;
+        }
+
         obj.gameObject.SetActive(false);
         obj.SetParent(ResoursesDict.GetClass<TrashManager>().transform);
     }
+
     public static void DestroyChildren(GameObject obj)
     {
+        if (obj == null)
+        {
+            return;
+        }
+
         DestroyChildren(obj.transform);
     }
-                     
+
     public static bool RecursiveGetComponentDeep<T>(GameObject obj, out T component) 
     {
         component = default(T);
+        if (obj == null)
+        {
+            return false;
+        }
+
         List<GameObject> BFSList = new List<GameObject>();
         BFSList.Add(obj);
         int i = 0;
         while (BFSList.Count > 0)
         {
             GameObject cur_obj = BFSList[0];
-            if (cur_obj.TryGetComponent<T>(out component)) return true;
+            if (cur_obj.TryGetComponent<T>(out component))
+            {
+                return true;
+            }
             BFSList.AddRange(GetChildren(cur_obj.transform));
             BFSList.RemoveAt(0);
             if (i > 500)

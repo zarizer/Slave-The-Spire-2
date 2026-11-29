@@ -23,9 +23,9 @@ public class GridEnemy : GriddableObject
 
     void Update()
     {
-        LookAtCamera();
+        LookAtCamera(TexturePlane);
         MoveToDestination();
-        hp_circle.fillAmount = Mathf.Lerp(hp_circle.fillAmount, ((float)enemy_.cur_hp) / enemy_.start_hp, 0.05f);
+        UpdateHealthBar(hp_circle, enemy_);
     }
 
 
@@ -35,18 +35,7 @@ public class GridEnemy : GriddableObject
         GType_ = GriddableObjectType.Enemy;
     }
 
-    void LookAtCamera()
-    {
-        TexturePlane.transform.LookAt(field_.cameraController.Camera);
-        TexturePlane.transform.localEulerAngles = new Vector3(0,
-                                                              TexturePlane.transform.localEulerAngles.y,
-                                                              TexturePlane.transform.localEulerAngles.z);
-    }
 
-    void MoveToDestination()
-    {
-        transform.position = Vector3.Lerp(transform.position, DestinationPosition, 0.1f);
-    }
 
     public override void ReplaceObject(int id)
     {
@@ -80,33 +69,7 @@ public class GridEnemy : GriddableObject
 
     public override List<GameObject> UpdateRollsUI(float start_alpha = 1f)
     {
-        StaticFuncs.DestroyChildren(RollsUI);
-        List<GameObject> rolls_list = new List<GameObject>();
-        foreach (Roll roll in enemy_.CurrentRolls)
-        {
-            GameObject menu_roll = Instantiate(RollUIPrefab, RollsUI);
-            menu_roll.GetComponent<CanvasGroup>().alpha = 0f;
-            menu_roll.GetComponent<RollScript>().ShowStats(roll);
-            menu_roll.transform.localScale = (Vector3.one) / 250;
-            menu_roll.transform.Rotate(Vector3.up, 180);
-            rolls_list.Add(menu_roll);
-            //Debug.Log(roll.minRoll + " " + roll.maxRoll);
-        }
-        if (rolls_list.Count > 6)
-        {
-            for (int i = 0; i < rolls_list.Count; i++)
-            {
-                rolls_list[i].transform.localPosition = new Vector3(0.225f * ((float)-Math.Pow(-1f, i+1)), 0.2f + 0.45f * (i / 2), 0);
-            }
-        }
-        else
-        {
-            for (int i = 0; i < rolls_list.Count; i++)
-            {
-                rolls_list[i].transform.localPosition = new Vector3(0, 0.2f + 0.45f * i, 0);
-            }
-        }
-        return rolls_list;
+        return RollUiBuilder.Build(RollsUI, RollUIPrefab, enemy_.CurrentRolls);
     }
 
     public override Roll GetFirstRoll(bool targetable = true)
@@ -188,15 +151,7 @@ public class GridEnemy : GriddableObject
 
     public void UpdateEffectIcons()
     {
-        StaticFuncs.DestroyChildren(EffectObject);
-        for (int i = 0; i < enemy_.effects.Count; i++)
-        {
-            var effect = Instantiate(EffectPrefab, EffectObject).GetComponent<EffectObject>();
-            effect.effect = enemy_.effects[i];
-            effect.transform.localPosition = new Vector3(0, 0.4f + 0.3f * i, 0);
-            effect.UpdateData();
-
-        }
+        EffectIconBuilder.Rebuild(EffectObject, EffectPrefab, enemy_.effects);
     }
 
     public override void ChangeCharacterBase(int id)

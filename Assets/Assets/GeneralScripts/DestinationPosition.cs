@@ -11,18 +11,24 @@ public class DestinationPosition : MonoBehaviour
     public float speed = 0.2f;
     public Vector3 DestinationPos;
 
-    void Start()
-    {
-    }
-
-    void Update()
+    private void Update()
     {
         if (is_locked)
         {
             Vector3 move_pos = DestinationPos;
-            if (is_2D) move_pos.z = transform.position.z;
-            if (is_local) transform.localPosition = Vector3.Lerp(transform.position, move_pos, speed);
-            else transform.position = Vector3.Lerp(transform.position, move_pos, speed);
+            if (is_2D)
+            {
+                move_pos.z = transform.position.z;
+            }
+
+            if (is_local)
+            {
+                transform.localPosition = Vector3.Lerp(transform.localPosition, move_pos, speed);
+            }
+            else
+            {
+                transform.position = Vector3.Lerp(transform.position, move_pos, speed);
+            }
         }
     }
 
@@ -44,6 +50,7 @@ public class DestinationPosition : MonoBehaviour
     {
         return DestinationPos.y;
     }
+
     public float GetCurZ()
     {
         return DestinationPos.z;

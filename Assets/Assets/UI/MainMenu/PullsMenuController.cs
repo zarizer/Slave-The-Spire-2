@@ -44,7 +44,11 @@ public class PullsMenuController : MonoBehaviour
             StaticFuncs.DestroySingle(i.transform);
         }
         results.Clear();
-        StopCoroutine(cur_pulling);
+        if (cur_pulling != null)
+        {
+            StopCoroutine(cur_pulling);
+            cur_pulling = null;
+        }
     }
 
     public void OnEnable()
@@ -65,7 +69,11 @@ public class PullsMenuController : MonoBehaviour
 
     public IEnumerator Pull1()
     {
-        if (ProfileManager.profile.budget < 10) { ResoursesDict.GetClass<SoundMain>().Restrict(); yield return new WaitForSeconds(0); ; }
+        if (ProfileManager.profile.budget < 10)
+        {
+            ResoursesDict.GetClass<SoundMain>().Restrict();
+            yield break;
+        }
         DarkBackGround.SetActive(true);
         ProfileManager.profile.budget -= 10;
         var res = Instantiate(ResultTemplate, ResultPositions[7]);
@@ -85,7 +93,11 @@ public class PullsMenuController : MonoBehaviour
 
     public IEnumerator Pull10()
     {
-        if (ProfileManager.profile.budget < 100) { ResoursesDict.GetClass<SoundMain>().Restrict(); yield return new WaitForSeconds(0); ; }
+        if (ProfileManager.profile.budget < 100)
+        {
+            ResoursesDict.GetClass<SoundMain>().Restrict();
+            yield break;
+        }
         DarkBackGround.SetActive(true);
         ProfileManager.profile.budget -= 100;
         List<Loot> loot = lootManager.GenerateGachaLoot(10);

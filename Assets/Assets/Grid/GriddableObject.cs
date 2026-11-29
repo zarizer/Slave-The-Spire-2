@@ -35,6 +35,24 @@ public class GriddableObject : MonoBehaviour
 
     }
 
+    protected void LookAtCamera(GameObject visual)
+    {
+        visual.transform.LookAt(field_.cameraController.Camera);
+        Vector3 localEulerAngles = visual.transform.localEulerAngles;
+        visual.transform.localEulerAngles = new Vector3(0, localEulerAngles.y, localEulerAngles.z);
+    }
+
+    protected void MoveToDestination()
+    {
+        transform.position = Vector3.Lerp(transform.position, DestinationPosition, 0.1f);
+    }
+
+    protected void UpdateHealthBar(UnityEngine.UI.Image healthBar, CharacterBase character)
+    {
+        float healthRatio = (float)character.cur_hp / character.start_hp;
+        healthBar.fillAmount = Mathf.Lerp(healthBar.fillAmount, healthRatio, 0.05f);
+    }
+
     public virtual void ReplaceObject(int ID) 
     { 
     }
@@ -155,32 +173,6 @@ public class GriddableObject : MonoBehaviour
 
     public virtual List<GameObject> UpdateRollsUI(float start_alpha = 1f)
     {
-        StaticFuncs.DestroyChildren(RollsUI);
-        List<GameObject> rolls_list = new List<GameObject>();
-        foreach (Roll roll in GetCharacter().CurrentRolls)
-        {
-            GameObject menu_roll = Instantiate(RollUIPrefab, RollsUI);
-            menu_roll.GetComponent<CanvasGroup>().alpha = 0f;
-            menu_roll.GetComponent<RollScript>().ShowStats(roll);
-            menu_roll.transform.localScale = (Vector3.one) / 250;
-            menu_roll.transform.Rotate(Vector3.up, 180);
-            rolls_list.Add(menu_roll);
-            //Debug.Log(roll.minRoll + " " + roll.maxRoll);
-        }
-        if (rolls_list.Count > 6)
-        {
-            for (int i = 0; i < rolls_list.Count; i++)
-            {
-                rolls_list[i].transform.localPosition = new Vector3(0.225f * ((float)-Math.Pow(-1f, i + 1)), 0.2f + 0.45f * (i / 2), 0);
-            }
-        }
-        else
-        {
-            for (int i = 0; i < rolls_list.Count; i++)
-            {
-                rolls_list[i].transform.localPosition = new Vector3(0, 0.2f + 0.45f * i, 0);
-            }
-        }
-        return rolls_list;
+        return RollUiBuilder.Build(RollsUI, RollUIPrefab, GetCharacter().CurrentRolls);
     }
 }

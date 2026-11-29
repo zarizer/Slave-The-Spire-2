@@ -15,6 +15,8 @@ public class EnemyBase : CharacterBase
 
     public bool MovingTowardsPlayer = true;
 
+    public override float TargetPriorityWeight => -DefaultTargetPriorityWeight * 2f;
+
     public override CharacterBase Init()
     {
         InitCurStats();
@@ -76,11 +78,7 @@ public class EnemyBase : CharacterBase
     public bool CreateNextRolls()
     {
         if (SkillQueue.Count == 0) { Debug.Log("No more enemy skills on:" + name); return false; }
-        foreach (Roll roll in SkillQueue[0].rolls) {
-            var cur_roll = new Roll(roll);
-            cur_roll.skill.character = this;
-            CurrentRolls.Add(cur_roll);
-        }
+        CurrentRolls.AddRange(SkillRollFactory.CreateRolls(SkillQueue[0], this));
         SkillQueue.RemoveAt(0);
         return true;
     }

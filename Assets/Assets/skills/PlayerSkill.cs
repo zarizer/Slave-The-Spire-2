@@ -138,6 +138,7 @@ public class Roll
     public int maxRoll;
     public RollType rollType;
     public RollRadius rollRadius;
+    // True prevents the attack from damaging its caster; false allows self-damage.
     public bool selfDamage = true;
     public List<(int, int)> DamagePositions = new List<(int, int)>();
     public List<SkillEffect> effects = new List<SkillEffect>();

@@ -41,8 +41,5 @@ public class GridCellSurface : GriddableObject
         obj.transform.parent = Model;
     }
 
-    void MoveToDestination()
-    {
-        transform.position = Vector3.Lerp(transform.position, DestinationPosition, 0.1f);
-    }
+
 }

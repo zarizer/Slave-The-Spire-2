@@ -46,7 +46,6 @@ public class EnemyTabController : TabController
             return;
         }
         EnemyBase character = current_enemy;
-        Debug.Log(CameraController.Target);
         if (character == null) return;
         gameObject.SetActive(true);
         name_text.text = character.name;
@@ -59,13 +58,19 @@ public class EnemyTabController : TabController
         atk_text.text = character.cur_dmg_k.ToString();
         description_text.text = character.description + "\n\n" + character.skills_description;
 
+        if (MenuUIRolls == null || RollPrefab == null) return;
+
         StaticFuncs.DestroyChildren(MenuUIRolls);
         
         foreach (Roll roll in character.CurrentRolls)
         {
             
             GameObject menu_roll = Instantiate(RollPrefab, MenuUIRolls);
-            menu_roll.GetComponent<RollScript>().ShowStats(roll);
+            RollScript rollScript = menu_roll.GetComponent<RollScript>();
+            if (rollScript != null)
+            {
+                rollScript.ShowStats(roll);
+            }
         }
 
         None_k_text.text = character.none_k.ToString();
@@ -78,11 +83,13 @@ public class EnemyTabController : TabController
 
     private void OnDisable()
     {
-        for (int i = 0; i < MenuUIRolls.childCount; i++)
-        {
-            Destroy(MenuUIRolls.GetChild(0).gameObject);
-        }
+        if (MenuUIRolls == null) return;
+
+        StaticFuncs.DestroyChildren(MenuUIRolls);
     }
 
-    public void SetCurrentEnemy(EnemyBase enemy) { current_enemy = enemy; }
+    public void SetCurrentEnemy(EnemyBase enemy)
+    {
+        current_enemy = enemy;
+    }
 }

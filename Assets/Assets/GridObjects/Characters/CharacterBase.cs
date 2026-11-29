@@ -68,7 +68,10 @@ public class CharacterBase : ObjectBase
     public bool is_boss = false;
 
     public List<GridCell> TargetedCells;
-    
+
+    public const float DefaultTargetPriorityWeight = 1000f;
+
+    public virtual float TargetPriorityWeight => DefaultTargetPriorityWeight;
 
     public virtual CharacterBase Init() 
     {
@@ -305,18 +308,7 @@ public class CharacterBase : ObjectBase
 
     public int GetRealDamage(Damage damage)
     {
-        int dmg = damage.damage;
-        if (damage.from != null)
-        {
-            dmg = (int)(dmg * (damage.from.cur_dmg_k + ((float)(damage.from.level - level)) / 10));
-        }
-        if (damage.element == Element.fire) dmg = (int)(dmg * fire_k);
-        if (damage.element == Element.water) dmg = (int)(dmg * water_k);
-        if (damage.element == Element.dendro) dmg = (int)(dmg * dendro_k);
-        if (damage.element == Element.light) dmg = (int)(dmg * light_k);
-        if (damage.element == Element.darkness) dmg = (int)(dmg * darkness_k);
-        if (damage.element == Element.None) dmg = (int)(dmg * none_k);
-        return dmg;
+        return CharacterDamageCalculator.Calculate(damage, this);
     }
 
     public virtual void GetDefence(int value, CharacterBase source)
@@ -506,20 +498,18 @@ public class CharacterBase : ObjectBase
 
     public void GetExtraRoll(bool is_enemy, int id)
     {
+        PlayerSkill skillTemplate;
         if (is_enemy)
         {
-            foreach (Roll roll in DataDicts.EnemySkillSet[id].rolls)
-            {
-                CurrentRolls.Add(roll);
-            }
+            skillTemplate = DataDicts.EnemySkillSet[id];
         }
         else
         {
-            foreach (Roll roll in DataDicts.PlayerSkillSet[id].rolls)
-            {
-                CurrentRolls.Add(roll);
-            }
+            skillTemplate = DataDicts.PlayerSkillSet[id];
         }
+
+        CurrentRolls.AddRange(SkillRollFactory.CreateRolls(skillTemplate, this));
+
         if (object_ != null)
         {
             object_.GetComponent<GriddableObject>().UpdateRollsUI();
@@ -528,8 +518,7 @@ public class CharacterBase : ObjectBase
 
     public void GetExtraRoll(Roll roll)
     {
-
-        CurrentRolls.Add(roll);
+        CurrentRolls.Add(SkillRollFactory.CreateRoll(roll, this));
 
         if (object_ != null)
         {

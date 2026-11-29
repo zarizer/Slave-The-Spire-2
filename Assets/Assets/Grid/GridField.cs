@@ -219,34 +219,8 @@ public class GridField : MonoBehaviour
         GridCharacters.Clear();
         GridEnemies.Clear();
         GridObstacles.Clear();
-        for(int i = Cells_.Count - 1; i>=0;i--)
-        {
-            for (int j = Cells_[i].Count - 1; j >= 0; j--)
-            {
-                DestroyImmediate(Cells_[i][j].gameObject);
-            }
-        }
-        for (int j = transform.childCount - 1; j >= 0; j--)
-        {
-            DestroyImmediate(transform.GetChild(j).gameObject);
-        }
-        Cells_ = new List<List<GridCell>>();
-        for (int x = 0; x < SizeX_; x++)
-        {
-            List<GridCell> list = new List<GridCell>();
-            for (int y = 0; y < SizeY_; y++)
-            {
-                var obj = Instantiate(CellObject, transform);
-                obj.transform.localPosition = new Vector3(x, 0.5f, y);
-                obj.transform.localScale = Vector3.one;
-                obj.GetComponent<GridCell>().x_ = x;
-                obj.GetComponent<GridCell>().y_ = y;
-                obj.GetComponent<GridCell>().field_ = this;
-                list.Add(obj.GetComponent<GridCell>());
-            }
-            Cells_.Add(list);
-        }
-        cameraController.prev_cell = Cells_[SizeX_ - 1][SizeY_-1].GetComponent<GridCell>();
+        Cells_ = GridCellFactory.Rebuild(
+            Cells_, CellObject, transform, SizeX_, SizeY_, this, cameraController);
     }
 
 
@@ -329,7 +303,6 @@ public class GridField : MonoBehaviour
         var obj = Instantiate(BaseCharacter, transform);
         cur_object = obj.GetComponent<GridCharacter>();
         GridCharacters.Add(cur_object);
-        if (battleMain.play_characters.Count >= character_spawn_num) { }
         cur_object.character_ = battleMain.play_characters[character_spawn_num];
         AddGridObject(X, Y, cur_object);
         GetGridCell(X, Y).SnapObject();
@@ -733,7 +706,17 @@ public class GridField : MonoBehaviour
 
     public GridCell EnemyFindBestCell(GridEnemy enemy)
     {
-        var start_cell = enemy.cell_;
+        if (enemy == null)
+        {
+            return null;
+        }
+
+        GridCell startCell = enemy.cell_;
+        if (startCell == null || enemy.enemy_ == null)
+        {
+            return startCell;
+        }
+
         int maxMoves = enemy.enemy_.cur_moves;
 
         List<GridCell> stopCells = new List<GridCell>();
@@ -742,9 +725,9 @@ public class GridField : MonoBehaviour
         ClearVisitedFlags();
 
         Queue<GridCell> queue = new Queue<GridCell>();
-        queue.Enqueue(start_cell);
-        start_cell.visited = true;
-        start_cell.moves = 0;
+        queue.Enqueue(startCell);
+        startCell.visited = true;
+        startCell.moves = 0;
 
         while (queue.Count > 0)
         {
@@ -764,134 +747,60 @@ public class GridField : MonoBehaviour
             CheckAndAddCell(right, cell, maxMoves, stopCells, nonstopCells, queue);
         }
 
-        List<GridCell> allAvailableCells = new List<GridCell>();
-        allAvailableCells.AddRange(stopCells);
-        allAvailableCells.AddRange(nonstopCells);
+        List<GridCell> availableCells = new List<GridCell>();
+        availableCells.Add(startCell);
+        availableCells.AddRange(stopCells);
+        availableCells.AddRange(nonstopCells);
+        availableCells = availableCells
+            .Where(cell => cell.moves <= maxMoves && !IsCellOccupiedByPlayer(cell))
+            .Distinct()
+            .ToList();
 
-        allAvailableCells = allAvailableCells.Where(c => c.moves <= maxMoves).ToList();
-        allAvailableCells = allAvailableCells.Where(c => !IsCellOccupiedByPlayer(c)).ToList();
-
-        if (allAvailableCells.Count == 0)
-            return start_cell;
-
-        bool hasAttackRolls = enemy.enemy_.CurrentRolls.Any(r => r.rollType == RollType.Atk);
-
-
-        if (!hasAttackRolls)
-        {
-            GridCell playerCell = FindPlayerCell();
-            if (playerCell != null)
-            {
-                if (((EnemyBase)enemy.GetCharacter()).MovingTowardsPlayer)
-                {
-                    return allAvailableCells.OrderBy(c => GetDistance(c, playerCell)).FirstOrDefault() ?? start_cell;
-                }
-                else
-                {
-                    return allAvailableCells.OrderByDescending(c => GetDistance(c, playerCell)).FirstOrDefault() ?? start_cell;
-                }
-            }
-            return start_cell;
-        }
         List<GridCell> playerCells = FindAllPlayerCells();
-        List<GridCell> attackCells = new List<GridCell>();
-        List<GridCell> nonAttackCells = new List<GridCell>();
+        bool movingTowardsPlayer = enemy.enemy_.MovingTowardsPlayer;
+        return EnemyMovementPlanner.SelectBestCell(
+            startCell,
+            availableCells,
+            cell => GetBestAttackScore(cell, enemy),
+            cell => GetMovementScore(cell, playerCells, movingTowardsPlayer));
+    }
 
-        foreach (var cell in allAvailableCells)
+    private float GetMovementScore(GridCell cell, List<GridCell> playerCells, bool movingTowardsPlayer)
+    {
+        if (playerCells.Count == 0)
         {
-            int targetsCount = CountReachablePlayers(cell, enemy);
-            if (targetsCount > 0)
-            {
-                attackCells.Add(cell);
-            }
-            else
-            {
-                nonAttackCells.Add(cell);
-            }
+            return 0f;
         }
 
-        GridCell bestCell = null;
-        int maxTargets = -1;
+        float distance = GetMinDistanceToAnyPlayer(cell, playerCells);
+        return movingTowardsPlayer ? -distance : distance;
+    }
 
-        if (attackCells.Count > 0)
+
+
+    private float GetBestAttackScore(GridCell fromCell, GridEnemy enemy)
+    {
+        float bestScore = 0f;
+        if (enemy.enemy_.CurrentRolls == null)
         {
-            foreach (var cell in attackCells)
-            {
-                int targetsCount = CountReachablePlayers(cell, enemy);
-
-                if (targetsCount > maxTargets)
-                {
-                    maxTargets = targetsCount;
-                    bestCell = cell;
-                }
-                else if (targetsCount == maxTargets && bestCell != null)
-                {
-                    float currentDistance;
-                    float bestDistance;
-
-                    if (((EnemyBase)enemy.GetCharacter()).MovingTowardsPlayer)
-                    {
-                        currentDistance = GetMinDistanceToAnyPlayer(cell, playerCells, false);
-                        bestDistance = GetMinDistanceToAnyPlayer(bestCell, playerCells, false);
-
-                        if (currentDistance < bestDistance)
-                        {
-                            bestCell = cell;
-                        }
-                        else if (Mathf.Approximately(currentDistance, bestDistance) && cell.moves < bestCell.moves)
-                        {
-                            bestCell = cell;
-                        }
-                    }
-                    else
-                    {
-                        currentDistance = GetMinDistanceToAnyPlayer(cell, playerCells, true);
-                        bestDistance = GetMinDistanceToAnyPlayer(bestCell, playerCells, true);
-
-                        if (currentDistance > bestDistance)
-                        {
-                            bestCell = cell;
-                        }
-                        else if (Mathf.Approximately(currentDistance, bestDistance) && cell.moves < bestCell.moves)
-                        {
-                            bestCell = cell;
-                        }
-                    }
-                }
-            }
+            return bestScore;
         }
-        else
+
+        foreach (Roll roll in enemy.enemy_.CurrentRolls)
         {
-            if (nonAttackCells.Count > 0)
+            if (roll == null || roll.rollType != RollType.Atk)
             {
-                GridCell playerCell = FindPlayerCell();
-                if (playerCell != null)
-                {
-                    if (((EnemyBase)enemy.GetCharacter()).MovingTowardsPlayer)
-                    {
-                        bestCell = nonAttackCells.OrderBy(c => GetDistance(c, playerCell)).FirstOrDefault();
-                    }
-                    else
-                    {
-                        bestCell = nonAttackCells.OrderByDescending(c => GetDistance(c, playerCell)).FirstOrDefault();
-                    }
-                }
-                else
-                {
-                    bestCell = nonAttackCells.FirstOrDefault();
-                }
+                continue;
+            }
+
+            float score = EvaluateRollAtPosition(fromCell, roll, enemy, out _, out _);
+            if (score > bestScore)
+            {
+                bestScore = score;
             }
         }
 
-        if (bestCell == null)
-            return start_cell;
-
-        if (IsCellOccupiedByPlayer(bestCell))
-        {
-            bestCell = allAvailableCells.FirstOrDefault(c => !IsCellOccupiedByPlayer(c)) ?? start_cell;
-        }
-
-        return bestCell;
+        return bestScore;
     }
 
     private List<GridCell> FindAllPlayerCells()
@@ -1004,58 +913,176 @@ public class GridField : MonoBehaviour
         return null;
     }
 
-    private int CountReachablePlayers(GridCell fromCell, GridEnemy enemy)
+    internal List<GriddableObject> GetEnemyTargetsForRoll(
+        Roll roll,
+        GridEnemy enemy,
+        IEnumerable<GridCell> affectedCells)
     {
-        HashSet<GridCharacter> reachablePlayers = new HashSet<GridCharacter>();
+        List<GriddableObject> targets = new List<GriddableObject>();
+        HashSet<GriddableObject> uniqueTargets = new HashSet<GriddableObject>();
 
-        if (enemy.enemy_.CurrentRolls == null || enemy.enemy_.CurrentRolls.Count == 0)
-            return 0;
-
-        foreach (var roll in enemy.enemy_.CurrentRolls)
+        if (roll == null || enemy == null || affectedCells == null)
         {
-            if (roll.rollType != RollType.Atk)
-                continue;
+            return targets;
+        }
 
-            List<GridCell> targetCells = GetTargetCellsForRoll(fromCell, roll);
-
-            foreach (var targetCell in targetCells)
+        foreach (GridCell cell in affectedCells)
+        {
+            GriddableObject target = cell != null ? cell.object_ : null;
+            if (target == null || uniqueTargets.Contains(target))
             {
-                List<Direction> directions = GetDirectionsForRadius(roll);
+                continue;
+            }
 
-                foreach (var dir in directions)
-                {
-                    List<GridCell> damageCells = GetDamageCellsFromTargetCell(targetCell, roll, dir);
+            bool isValidTarget = roll.IsBuff
+                ? target.GType_ == GriddableObject.GriddableObjectType.Enemy
+                : target.GetCharacter() != null;
 
-                    foreach (var damageCell in damageCells)
-                    {
-                        if (roll.IsBuff == false)
-                        {
-                            if (damageCell != null && IsCellOccupiedByPlayer(damageCell))
-                            {
-                                GridCharacter player = damageCell.object_.GetComponent<GridCharacter>();
-                                if (player != null && player != enemy)
-                                {
-                                    reachablePlayers.Add(player);
-                                }
-                            }
-                        }
-                        else
-                        {
-                            if (damageCell != null && IsCellOccupiedByEnemy(damageCell))
-                            {
-                                GridEnemy player = damageCell.object_.GetComponent<GridEnemy>();
-                                if (player != null && player != enemy)
-                                {
-                                    reachablePlayers.Add(null);
-                                }
-                            }
-                        }
-                    }
-                }
+            if (isValidTarget)
+            {
+                uniqueTargets.Add(target);
+                targets.Add(target);
             }
         }
-        
-        return reachablePlayers.Count;
+
+        return targets;
+    }
+
+    private float ScoreEnemyTargets(Roll roll, GridEnemy enemy, IEnumerable<GridCell> affectedCells, out bool hasScoredTarget)
+    {
+        List<GriddableObject> targets = GetEnemyTargetsForRoll(roll, enemy, affectedCells);
+        float score = 0f;
+        hasScoredTarget = false;
+
+        foreach (GriddableObject target in targets)
+        {
+            if (roll.IsBuff)
+            {
+                if (target.GType_ == GriddableObject.GriddableObjectType.Enemy)
+                {
+                    hasScoredTarget = true;
+                    score += RollScoreCalculator.CalculateTargetValue(target.GetCharacter(), true);
+                }
+
+                continue;
+            }
+
+            if (target.GType_ == GriddableObject.GriddableObjectType.Character ||
+                target.GType_ == GriddableObject.GriddableObjectType.Enemy)
+            {
+                hasScoredTarget = true;
+                score += RollScoreCalculator.CalculateTargetValue(target.GetCharacter(), false);
+            }
+        }
+
+        return score;
+    }
+
+    private float EvaluateRollAtPosition(GridCell fromCell, Roll roll, GridEnemy enemy, out GridCell bestTargetCell, out Direction bestDirection)
+    {
+        bestTargetCell = null;
+        bestDirection = Direction.none;
+        float bestScore = float.NegativeInfinity;
+        int bestDistance = int.MaxValue;
+        bool bestIncludesEnemy = true;
+        bool foundScoredTarget = false;
+        List<GridCell> targetCells = GetTargetCellsForEnemyRoll(fromCell, roll);
+
+        foreach (GridCell targetCell in targetCells)
+        {
+            List<Direction> directions = GetDirectionsForTarget(roll, fromCell, targetCell);
+            Dictionary<Direction, float> directionScores = new Dictionary<Direction, float>();
+            Dictionary<Direction, bool> directionHasTargets = new Dictionary<Direction, bool>();
+            Dictionary<Direction, bool> directionIncludesEnemy = new Dictionary<Direction, bool>();
+            foreach (Direction direction in directions)
+            {
+                List<GridCell> affectedCells = GetDamageCellsFromTargetCell(targetCell, roll, direction);
+                float score = ScoreEnemyTargets(roll, enemy, affectedCells, out bool hasScoredTarget);
+                directionScores[direction] = hasScoredTarget ? score : float.NegativeInfinity;
+                directionHasTargets[direction] = hasScoredTarget;
+                directionIncludesEnemy[direction] = affectedCells.Contains(enemy.cell_);
+            }
+
+            Direction directionChoice = RollDirectionSelector.SelectBestDirection(directionScores);
+            if (!directionHasTargets.TryGetValue(directionChoice, out bool selectedHasTargets) || !selectedHasTargets)
+            {
+                continue;
+            }
+
+            float selectedScore = directionScores[directionChoice];
+            bool includesEnemy = directionIncludesEnemy[directionChoice];
+            int distance = GetDistance(targetCell, fromCell);
+            bool betterScore = !foundScoredTarget || selectedScore > bestScore;
+            bool equalScore = foundScoredTarget && Mathf.Approximately(selectedScore, bestScore);
+            bool betterTie = equalScore &&
+                ((bestIncludesEnemy && !includesEnemy) ||
+                 (bestIncludesEnemy == includesEnemy && distance < bestDistance));
+
+            if (betterScore || betterTie)
+            {
+                foundScoredTarget = true;
+                bestScore = selectedScore;
+                bestDistance = distance;
+                bestIncludesEnemy = includesEnemy;
+                bestTargetCell = targetCell;
+                bestDirection = directionChoice;
+            }
+        }
+
+        return foundScoredTarget ? bestScore : 0f;
+    }
+
+    private List<Direction> GetDirectionsForTarget(Roll roll, GridCell fromCell, GridCell targetCell)
+    {
+        if (roll.rollRadius != RollRadius.StLine && roll.rollRadius != RollRadius.DgLine)
+        {
+            return GetDirectionsForRadius(roll);
+        }
+
+        List<Direction> directions = new List<Direction>();
+        int deltaX = targetCell.x_ - fromCell.x_;
+        int deltaY = targetCell.y_ - fromCell.y_;
+
+        if (roll.rollRadius == RollRadius.StLine)
+        {
+            if (deltaX == 0 && deltaY > 0)
+            {
+                directions.Add(Direction.up);
+            }
+            else if (deltaX == 0 && deltaY < 0)
+            {
+                directions.Add(Direction.down);
+            }
+            else if (deltaY == 0 && deltaX > 0)
+            {
+                directions.Add(Direction.right);
+            }
+            else if (deltaY == 0 && deltaX < 0)
+            {
+                directions.Add(Direction.left);
+            }
+        }
+        else if (Math.Abs(deltaX) == Math.Abs(deltaY) && deltaX != 0)
+        {
+            if (deltaX > 0 && deltaY > 0)
+            {
+                directions.Add(Direction.dg_r_u);
+            }
+            else if (deltaX > 0 && deltaY < 0)
+            {
+                directions.Add(Direction.dg_r_d);
+            }
+            else if (deltaX < 0 && deltaY > 0)
+            {
+                directions.Add(Direction.dg_l_u);
+            }
+            else if (deltaX < 0 && deltaY < 0)
+            {
+                directions.Add(Direction.dg_l_d);
+            }
+        }
+
+        return directions;
     }
 
     public List<GridCell> GetTargetCellsForRoll(GridCell fromCell, Roll roll)
@@ -1114,62 +1141,10 @@ public class GridField : MonoBehaviour
 
     public List<GriddableObject> GetTargetObjectsForRoll(GridCell fromCell, Roll roll)
     {
-        List<GriddableObject> targetObjects = new List<GriddableObject>();
-        int dist = GetSkillDist(roll);
-
-        if (roll.skill.rollDist == RollDist.Any || roll.skill.rollDist == RollDist.Radius)
-        {
-            for (int i = -dist; i <= dist; i++)
-            {
-                for (int j = -dist; j <= dist; j++)
-                {
-                    if (Mathf.Abs(i) + Mathf.Abs(j) > dist)
-                        continue;
-
-                    GridCell cell = GetGridCell(fromCell.x_ + i, fromCell.y_ + j);
-                    if (cell != null)
-                    {
-                        if (cell.object_ != null)
-                        {
-                            targetObjects.Add(cell.object_);
-                        }
-                    }
-                        
-                }
-            }
-        }
-        else if (roll.skill.rollDist == RollDist.StLine)
-        {
-            for (int d = 1; d <= dist; d++)
-            {
-                GridCell up = GetGridCell(fromCell.x_, fromCell.y_ + d);
-                GridCell down = GetGridCell(fromCell.x_, fromCell.y_ - d);
-                GridCell right = GetGridCell(fromCell.x_ + d, fromCell.y_);
-                GridCell left = GetGridCell(fromCell.x_ - d, fromCell.y_);
-
-                if (up != null) { if (up.object_ != null) { targetObjects.Add(up.object_); } }
-                if (down != null) { if (down.object_ != null) { targetObjects.Add(down.object_); } }
-                if (right != null) { if (right.object_ != null) { targetObjects.Add(right.object_); } }
-                if (left != null) { if (left.object_ != null) { targetObjects.Add(left.object_); } }
-            }
-        }
-        else if (roll.skill.rollDist == RollDist.DgLine)
-        {
-            for (int d = 1; d <= dist; d++)
-            {
-                GridCell ru = GetGridCell(fromCell.x_ + d, fromCell.y_ + d);
-                GridCell rd = GetGridCell(fromCell.x_ + d, fromCell.y_ - d);
-                GridCell lu = GetGridCell(fromCell.x_ - d, fromCell.y_ + d);
-                GridCell ld = GetGridCell(fromCell.x_ - d, fromCell.y_ - d);
-
-                if (ru != null) { if (ru.object_ != null) { targetObjects.Add(ru.object_); } }
-                if (rd != null) { if (rd.object_ != null) { targetObjects.Add(rd.object_); } }
-                if (lu != null) { if (lu.object_ != null) { targetObjects.Add(lu.object_); } }
-                if (ld != null) { if (ld.object_ != null) { targetObjects.Add(ld.object_); } }
-            }
-        }
-
-        return targetObjects;
+        return GetTargetCellsForRoll(fromCell, roll)
+            .Where(cell => cell.object_ != null)
+            .Select(cell => cell.object_)
+            .ToList();
     }
 
     private int GetSkillDist(Roll roll)
@@ -1207,208 +1182,17 @@ public class GridField : MonoBehaviour
     public GridCell FindBestCellForRoll(Roll roll, GridEnemy enemy, out Direction bestDirection)
     {
         bestDirection = Direction.none;
-
-        List<GridCell> targetCells = GetTargetCellsForRollFromEnemy(roll, enemy);
-
-        if (targetCells.Count == 0)
-            return enemy.cell_;
-
-        GridCell bestCell = null;
-        float bestScore = float.MinValue;
-        Direction bestDir = Direction.none;
-
-        foreach (var targetCell in targetCells)
+        if (roll == null || enemy == null || enemy.cell_ == null)
         {
-            List<Direction> directions = GetDirectionsForRadius(roll);
-
-            foreach (var dir in directions)
-            {
-                List<GridCell> damageCells = GetDamageCellsFromTargetCell(targetCell, roll, dir);
-
-                int playersHit = 0;
-                int enemiesHit = 0;
-
-                foreach (var damageCell in damageCells)
-                {
-                    if (damageCell == null) continue;
-
-                    if (IsCellOccupiedByPlayer(damageCell))
-                    {
-                        GridCharacter player = damageCell.object_.GetComponent<GridCharacter>();
-                        if (player != null && player != enemy)
-                        {
-                            playersHit++;
-                        }
-                    }
-
-                    if (IsCellOccupiedByEnemy(damageCell))
-                    {
-                        GridEnemy otherEnemy = damageCell.object_.GetComponent<GridEnemy>();
-                        if (otherEnemy != null)
-                        {
-                            enemiesHit++;
-                        }
-                    }
-                }
-
-                float score = CalculateScore(playersHit, enemiesHit, targetCell, enemy);
-
-                //Debug.Log($"Target ({targetCell.x_}, {targetCell.y_}) Dir: {dir} Players: {playersHit}, Enemies: {enemiesHit}, Score: {score}");
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestCell = targetCell;
-                    bestDir = dir;
-                }
-                else if (Mathf.Approximately(score, bestScore) && bestCell != null)
-                {
-                    float currentDist = GetDistance(targetCell, enemy.cell_);
-                    float bestDist = GetDistance(bestCell, enemy.cell_);
-
-                    if (currentDist < bestDist)
-                    {
-                        bestCell = targetCell;
-                        bestDir = dir;
-                    }
-                }
-            }
+            return null;
         }
 
-        bestDirection = bestDir;
-        Debug.Log($"Best cell: ({bestCell?.x_}, {bestCell?.y_}) with score: {bestScore}, direction: {bestDir}");
-        return bestCell ?? enemy.cell_;
-    }
-    private float CalculateScore(int playersHit, int enemiesHit, GridCell targetCell, GridEnemy enemy)
-    {
-        float score = 0;
-
-        if (enemiesHit > 0)
-        {
-            score = -1000 - (enemiesHit * 100);
-            score += playersHit * 10;
-        }
-        else
-        {
-            score = playersHit * 100;
-        }
-
-        List<GridCell> playerCells = FindAllPlayerCells();
-        if (playerCells.Count > 0)
-        {
-            float minDistance = GetMinDistanceToAnyPlayer(targetCell, playerCells);
-            score += Mathf.Max(0, 10 - minDistance) * 2;
-        }
-
-        return score;
-    }
-    private float EvaluateCellForRoll(GridCell fromCell, Roll roll, GridEnemy enemy, out Direction bestDirection)
-    {
-        bestDirection = Direction.none;
-        int enemiesHit = 0;
-        int playersHit = 0;
-
-        List<GridCell> targetCells = GetTargetCellsForRoll(fromCell, roll);
-
-        Dictionary<Direction, (int players, int enemies)> directionStats = new Dictionary<Direction, (int, int)>();
-        List<Direction> directions = GetDirectionsForRadius(roll);
-
-        foreach (var dir in directions)
-        {
-            int dirPlayersHit = 0;
-            int dirEnemiesHit = 0;
-
-            foreach (var targetCell in targetCells)
-            {
-                List<GridCell> damageCells = GetDamageCellsFromTargetCell(targetCell, roll, dir);
-                Debug.Log("count:" + damageCells.Count);
-                foreach (var damageCell in damageCells)
-                {
-
-                    if (damageCell == null)
-                        continue;
-
-                    if (IsCellOccupiedByPlayer(damageCell))
-                    {
-                        GridCharacter character = damageCell.object_.GetComponent<GridCharacter>();
-                        if (character != null && character != enemy)
-                        {
-                            dirPlayersHit++;
-                            playersHit++;
-                        }
-                    }
-
-                    if (IsCellOccupiedByEnemy(damageCell))
-                    {
-                        GridEnemy otherEnemy = damageCell.object_.GetComponent<GridEnemy>();
-                        if (otherEnemy != null && otherEnemy != enemy)
-                        {
-                            dirEnemiesHit++;
-                            enemiesHit++;
-                        }
-                    }
-                }
-            }
-
-            directionStats[dir] = (dirPlayersHit, dirEnemiesHit);
-        }
-
-        float score = 0;
-
-        if (enemiesHit > 0)
-        {
-            score = -1000 - (enemiesHit * 100);
-            score += playersHit * 10;
-        }
-        else
-        {
-            score = playersHit * 100;
-        }
-
-        List<GridCell> playerCells = FindAllPlayerCells();
-        if (playerCells.Count > 0)
-        {
-            float minDistance = GetMinDistanceToAnyPlayer(fromCell, playerCells);
-            score += Mathf.Max(0, 10 - minDistance) * 2;
-        }
-
-        Direction bestDir = Direction.none;
-        int bestDirScore = int.MinValue;
-
-        foreach (var kvp in directionStats)
-        {
-            int dirScore;
-            if (kvp.Value.enemies > 0)
-            {
-                dirScore = -10000 - (kvp.Value.enemies * 1000) + (kvp.Value.players * 10);
-            }
-            else
-            {
-                dirScore = kvp.Value.players * 1000;
-            }
-
-            if (dirScore > bestDirScore)
-            {
-                bestDirScore = dirScore;
-                bestDir = kvp.Key;
-            }
-            else if (dirScore == bestDirScore && bestDir != Direction.none)
-            {
-                if (kvp.Value.players > directionStats[bestDir].players)
-                {
-                    bestDir = kvp.Key;
-                }
-            }
-        }
-
-        bestDirection = bestDir;
-        return score;
+        float score = EvaluateRollAtPosition(
+            enemy.cell_, roll, enemy, out GridCell bestTargetCell, out bestDirection);
+        return score > 0f ? bestTargetCell : null;
     }
 
-    private float EvaluateCellForRoll(GridCell fromCell, Roll roll, GridEnemy enemy)
-    {
-        return EvaluateCellForRoll(fromCell, roll, enemy, out _);
-    }
+
 
     private List<Direction> GetDirectionsForRadius(Roll roll)
     {
@@ -1417,7 +1201,8 @@ public class GridField : MonoBehaviour
         if (roll.rollRadius == RollRadius.Single ||
             roll.rollRadius == RollRadius.PlayerRadius ||
             roll.rollRadius == RollRadius.TargetRadius ||
-            roll.rollRadius == RollRadius.Field)
+            roll.rollRadius == RollRadius.Field ||
+            roll.rollRadius == RollRadius.Other)
         {
             directions.Add(Direction.none);
         }
@@ -1456,8 +1241,22 @@ public class GridField : MonoBehaviour
 
     public List<GridCell> GetTargetCellsForRollFromEnemy(Roll roll, GridEnemy enemy)
     {
-        var fromCell = enemy.cell_;
+        if (enemy == null)
+        {
+            return new List<GridCell>();
+        }
+
+        return GetTargetCellsForEnemyRoll(enemy.cell_, roll);
+    }
+
+    private List<GridCell> GetTargetCellsForEnemyRoll(GridCell fromCell, Roll roll)
+    {
         List<GridCell> targetCells = new List<GridCell>();
+
+        if (fromCell == null || roll == null)
+        {
+            return targetCells;
+        }
 
         int dist = 0;
         if (roll.skill != null)
@@ -1557,7 +1356,9 @@ public class GridField : MonoBehaviour
             return resultCells;
         }
 
-        if (roll.rollRadius == RollRadius.PlayerRadius || roll.rollRadius == RollRadius.TargetRadius)
+        if (roll.rollRadius == RollRadius.PlayerRadius ||
+            roll.rollRadius == RollRadius.TargetRadius ||
+            roll.rollRadius == RollRadius.Other)
         {
             foreach (var pos in roll.DamagePositions)
             {

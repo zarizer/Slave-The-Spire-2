@@ -40,6 +40,10 @@ public class ObstacleBase : CharacterBase
         this.Interactable = other.Interactable;
         this.ModelId = other.ModelId;
         this.InteractVariants = other.InteractVariants;
+        this.use_count = other.use_count;
+        this.cur_use_count = other.cur_use_count;
+        this.one_time_use = other.one_time_use;
+        this.is_showing_passives = other.is_showing_passives;
     }
 
     public override CharacterBase Clone()

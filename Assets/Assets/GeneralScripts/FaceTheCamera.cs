@@ -6,9 +6,19 @@ public class FaceTheCamera : MonoBehaviour
 {
     public bool enable = true;
 
-    void FixedUpdate()
+    private void FixedUpdate()
     {
-        if (!enable) return;
-        transform.LookAt(Camera.main.transform.position);
+        if (!enable)
+        {
+            return;
+        }
+
+        Camera mainCamera = Camera.main;
+        if (mainCamera == null)
+        {
+            return;
+        }
+
+        transform.LookAt(mainCamera.transform.position);
     }
 }

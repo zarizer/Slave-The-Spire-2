@@ -63,12 +63,12 @@ public class UIController : MonoBehaviour
     public void UpdateRedactorObjectTab(bool is_visible)
     {
         CloseAllTabs(ObjectTabs);
-        obstacle_tab_controller.RequestedUpdate(is_visible);
+        redactor_object_tab.RequestedUpdate(is_visible);
     }
     public void UpdateRedactorAddTab(bool is_visible)
     {
         CloseAllTabs(ObjectTabs);
-        obstacle_tab_controller.RequestedUpdate(is_visible);
+        redactor_add_tab.RequestedUpdate(is_visible);
     }
 
     void CloseAllTabs(List<TabController> tabs)

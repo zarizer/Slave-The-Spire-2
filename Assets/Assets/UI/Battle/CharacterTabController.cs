@@ -58,7 +58,12 @@ public class CharacterTabController : TabController
             gameObject.SetActive(false);
             return;
         }
-        CharacterBase character = CameraController.Target.gameObject.GetComponent<GridCharacter>().GetCharacter();
+        if (CameraController == null || CameraController.Target == null) return;
+
+        GridCharacter gridCharacter = CameraController.Target.GetComponent<GridCharacter>();
+        if (gridCharacter == null) return;
+
+        CharacterBase character = gridCharacter.GetCharacter();
         if (character == null) return;
         gameObject.SetActive(true);
         name_text.text = character.name;
@@ -98,6 +103,12 @@ public class CharacterTabController : TabController
         if (num == 2) skill = character.Skill2;
         if (num == 3) skill = character.Skill3;
         if (num == 4) skill = character.Skill4;
+
+        if (skill == null)
+        {
+            text.color = Color.white;
+            return;
+        }
 
         if (skill.energy <= 0)
         {

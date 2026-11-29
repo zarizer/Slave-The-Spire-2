@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Unity.VisualScripting;
-using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
 using static UnityEngine.GraphicsBuffer;
@@ -31,9 +30,7 @@ public class BattleMain : MonoBehaviour
     public static int Swagapoints;
     public bool is_custom_level;
 
-    List<LevelId> variants = new List<LevelId>();
-    List<LevelId> variants_normal = new List<LevelId>();
-    List<LevelId> variants_hard = new List<LevelId>();
+    private readonly LevelVariantSelector levelVariantSelector = new LevelVariantSelector();
 
     GameObject CurrentLevel = null;
 
@@ -368,7 +365,7 @@ public class BattleMain : MonoBehaviour
         {
             var target = Targets[j];
 
-            if (target.GetCharacter() == attacker.GetCharacter() && !roll.selfDamage)
+            if (target.GetCharacter() == attacker.GetCharacter() && roll.selfDamage)
             {
                 continue;
             }
@@ -399,36 +396,14 @@ public class BattleMain : MonoBehaviour
             {
                 if (target_roll != null && target_roll.rollType == RollType.Def)
                 {
-                    int char_power = roll.GetDamage();
-                    int target_defense = target_roll.maxRoll;
-
-                    result.charPower = char_power;
-                    result.targetPower = target_defense;
-                    result.targetRollValue = target_defense;
-
-                    Damage dmg_obj = new Damage(char_power, roll.element, attacker.GetCharacter());
-                    char_power = target.GetCharacter().GetRealDamage(dmg_obj);
-                    dmg_obj.damage = char_power;
-                    result.damage = dmg_obj;
-
-                    target_roll.maxRoll -= char_power;
-
-                    if (target_roll.maxRoll <= 0)
-                    {
-                        result.isHit = true;
-                        result.isMiss = false;
-                        result.shouldRemoveTargetRoll = true;
-
-                        int remaining_damage = char_power - target_defense;
-                        roll.maxRoll = remaining_damage;
-                        roll.minRoll = remaining_damage;
-                    }
-                    else
-                    {
-                        result.isHit = false;
-                        result.isMiss = true;
-                        result.shouldRemoveTargetRoll = false;
-                    }
+                    DefenseRollResolution resolution = DefenseRollResolver.Resolve(roll, target_roll, attacker.GetCharacter(), target.GetCharacter());
+                    result.charPower = resolution.AttackPower;
+                    result.targetPower = resolution.DefensePower;
+                    result.targetRollValue = resolution.DefensePower;
+                    result.damage = resolution.Damage;
+                    result.isHit = resolution.IsHit;
+                    result.isMiss = !resolution.IsHit;
+                    result.shouldRemoveTargetRoll = resolution.ShouldRemoveDefenseRoll;
                 }
                 else
                 {
@@ -462,36 +437,14 @@ public class BattleMain : MonoBehaviour
             {
                 ApplyPassivesToRoll(target, target_roll);
 
-                int char_power = roll.GetDamage();
-                int target_defense = target_roll.maxRoll;
-
-                result.charPower = char_power;
-                result.targetPower = target_defense;
-                result.targetRollValue = target_defense;
-
-                Damage dmg_obj = new Damage(char_power, roll.element, attacker.GetCharacter());
-                char_power = target.GetCharacter().GetRealDamage(dmg_obj);
-                dmg_obj.damage = char_power;
-                result.damage = dmg_obj;
-
-                target_roll.maxRoll -= char_power;
-
-                if (target_roll.maxRoll <= 0)
-                {
-                    result.isHit = true;
-                    result.isMiss = false;
-                    result.shouldRemoveTargetRoll = true;
-
-                    int remaining_damage = char_power - target_defense;
-                    roll.maxRoll = remaining_damage;
-                    roll.minRoll = remaining_damage;
-                }
-                else
-                {
-                    result.isHit = false;
-                    result.isMiss = true;
-                    result.shouldRemoveTargetRoll = false;
-                }
+                DefenseRollResolution resolution = DefenseRollResolver.Resolve(roll, target_roll, attacker.GetCharacter(), target.GetCharacter());
+                result.charPower = resolution.AttackPower;
+                result.targetPower = resolution.DefensePower;
+                result.targetRollValue = resolution.DefensePower;
+                result.damage = resolution.Damage;
+                result.isHit = resolution.IsHit;
+                result.isMiss = !resolution.IsHit;
+                result.shouldRemoveTargetRoll = resolution.ShouldRemoveDefenseRoll;
             }
             else
             {
@@ -861,25 +814,7 @@ public class BattleMain : MonoBehaviour
     }
     private void ProcessOnUseEffects(Roll roll, CharacterBase caster, CharacterBase target)
     {
-
-
-
-        RollContext context = new RollContext();
-        context.Attacker = caster;
-        context.Defender = target;
-        context.IsHit = false;
-        context.IsMiss = false;
-        context.IsCrit = false;
-        context.InitialRoll = roll;
-
-        foreach (var effect in roll.effects)
-        {
-            if (effect.triggerType == TriggerType.OnUse)
-            {
-                effect.Execute(caster, target, context);
-            }
-            
-        }
+        BattleActionEffectProcessor.ProcessOnUseEffects(roll, caster, target);
     }
     void GetRolls(out int p1, out int p2, Roll roll1, Roll roll2)
     {
@@ -892,14 +827,8 @@ public class BattleMain : MonoBehaviour
 
     IEnumerator EnemiesMove()
     {
-        current_field.CellsNullify();
-        foreach (var enemy in current_field.GridEnemies)
-        {
-            var cell = current_field.EnemyFindBestCell(enemy);
-            enemy.MoveToCell(cell);
-            yield return new WaitForSeconds(1.5f * ProfileManager.profile.roll_speed);
-        }
-        StartCoroutine(NextCycle());
+        yield return EnemyTurnCoordinator.MoveEnemies(
+            this, current_field, ProfileManager.profile.roll_speed);
     }
 
     public IEnumerator DealDamageByRoll(Roll roll, GriddableObject obj, RollScript roll_ui = null)
@@ -914,41 +843,8 @@ public class BattleMain : MonoBehaviour
 
     IEnumerator EnemiesUseRolls()
     {
-        for (int i = 0; i < current_field.GridEnemies.Count; i++)
-        {
-            var enemy = current_field.GridEnemies[i];
-            while (enemy.GetAtkRollCount() != 0)
-            {
-                var roll = enemy.GetFirstAtkRoll();
-                Direction dir;
-                var cell = current_field.FindBestCellForRoll(roll, enemy, out dir);
-                var dist_cells = current_field.GetTargetCellsForRollFromEnemy(roll, enemy);
-                foreach (var dist_cell in dist_cells)
-                {
-                    dist_cell.FlashColor(Color.yellow, 1f);
-                }
-                yield return new WaitForSeconds(2.1f * ProfileManager.profile.roll_speed);
-
-                var target_cells = current_field.GetDamageCellsFromTargetCell(cell, roll, dir);
-                foreach (var target_cell in target_cells)
-                {
-                    target_cell.FlashColor(Color.red, 1f);
-                }
-                yield return new WaitForSeconds(2.1f * ProfileManager.profile.roll_speed);
-
-                var objects = new List<GriddableObject>();
-                foreach (var obj in target_cells)
-                {
-                    if (obj.object_ != null) objects.Add(obj.object_);
-                }
-                yield return StartCoroutine(MakeFightEnemy(enemy, roll, objects));
-                enemy.RemoveRoll(roll);
-                EnemyUpdateRolls(enemy);
-            }
-            
-            
-        }
-        StartCoroutine(NextCycle());
+        yield return EnemyTurnCoordinator.UseEnemyRolls(
+            this, current_field, ProfileManager.profile.roll_speed, EnemyUpdateRolls);
     }
 
     void UpdatePlayerSkills()
@@ -1004,14 +900,8 @@ public class BattleMain : MonoBehaviour
 
     void GetLevelCurrentChapterVariants()
     {
-        variants.Clear();
         var levels = LevelData.LevelAmounts[compaign_num][chapter_num];
-        foreach (var level in levels) {
-            var cur_level = new LevelId(level);
-            variants.Add(cur_level);
-            if (cur_level.is_hard) variants_hard.Add(cur_level);
-            else variants_normal.Add(cur_level);
-        }
+        levelVariantSelector.SetVariants(levels);
     }
 
     int GetNextLevelId(int curLevelId)
@@ -1022,16 +912,10 @@ public class BattleMain : MonoBehaviour
             GetLevelCurrentChapterVariants();
             
 
-            bool is_hard;
-            if (Random.Range(0, level_num) > 3) is_hard = true;
-            else is_hard = false;
-
-            LevelId level;
-            if (is_hard) level = variants_hard[Random.Range(0, variants_hard.Count-1)];
-            else level = variants_normal[Random.Range(0, variants_normal.Count-1)];
-            level.difficulty = difficulty;
-
-            next_id = level.GetLevelId();
+            if (!levelVariantSelector.TrySelect(level_num, difficulty, out next_id))
+            {
+                return -1;
+            }
         }
         else
         {
@@ -1145,34 +1029,16 @@ public class BattleMain : MonoBehaviour
 
     public static float GetSwagaK()
     {
-        if (BattleMain.Swagapoints < 50) { return 0.6f; }
-        if (BattleMain.Swagapoints < 100) { return 0.8f; }
-        if (BattleMain.Swagapoints < 150) { return 1f; }
-        if (BattleMain.Swagapoints < 200) { return 0.2f; }
-        if (BattleMain.Swagapoints < 250) { return 1.4f; }
-        if (BattleMain.Swagapoints < 300) { return 1.6f; }
-        return 1.8f;
+        return SwagaMultiplier.Calculate(BattleMain.Swagapoints);
     }
     public static float GetAverageSwagaK()
     {
-        if (ProfileManager.profile.swaga_k < 50) { return 0.6f; }
-        if (ProfileManager.profile.swaga_k < 100) { return 0.8f; }
-        if (ProfileManager.profile.swaga_k < 150) { return 1f; }
-        if (ProfileManager.profile.swaga_k < 200) { return 0.2f; }
-        if (ProfileManager.profile.swaga_k < 250) { return 1.4f; }
-        if (ProfileManager.profile.swaga_k < 300) { return 1.6f; }
-        return 1.8f;
+        return SwagaMultiplier.Calculate(ProfileManager.profile.swaga_k);
     }
 
     public void ApplyPassivesToRoll(GriddableObject obj, Roll roll)
     {
-        var character = obj.GetCharacter();
-        if (character == null) { return; }
-        if (roll == null) { return; }
-        foreach (var passive in character.passives)
-        {
-            passive.OnRoll(current_field, roll);
-        }
+        BattleActionEffectProcessor.ApplyPassivesToRoll(current_field, obj, roll);
     }
 
     public void UpdateCharacetrEffects()
@@ -1194,47 +1060,3 @@ enum BattleCycle
     EnemyTurn1,
     EnemyTurn2
 };
-
-class LevelId
-{
-    public bool correct;
-    public int compaign;
-    public int chapter;
-    public int level;
-    public int difficulty;
-    public bool is_hard; 
-
-    public LevelId(int level_id)
-    {
-        correct = false;
-        if (level_id >= 0 && level_id <= 5) correct = true;
-        if (level_id / 10000000 == 52) correct = true;
-
-        compaign = (level_id / 100000) % 100;
-
-        chapter = (level_id / 1000) % 100;
-
-        level = (level_id / 10) % 100;
-
-        difficulty = level_id % 10;
-
-        if (level >= 50) is_hard = true;
-        else is_hard = false;
-
-    }
-
-    public LevelId()
-    {
-        correct = true;
-        compaign= 0;
-        chapter = 0;
-        level = 0;
-        difficulty = 0;
-        is_hard = false;
-    }
-
-    public int GetLevelId()
-    {
-        return 52 * 10000000 + compaign * 100000 + chapter * 1000 + level * 10 + difficulty;
-    }
-}

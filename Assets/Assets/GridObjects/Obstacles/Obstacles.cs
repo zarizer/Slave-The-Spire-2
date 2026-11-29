@@ -179,7 +179,7 @@ public class BuffAltar : ObstacleBase
     void CreateRandomBaff(out BattleBuff slot)
     {
         slot = null;
-        var baff = DataDicts.BaffTypes[UnityEngine.Random.Range(0, DataDicts.BaffTypes.Count - 1)];
+        var baff = DataDicts.BaffTypes[UnityEngine.Random.Range(0, DataDicts.BaffTypes.Count)];
         slot = BattleBuff.GetBaffInstance(baff);
     }
 
@@ -191,13 +191,13 @@ public class BuffAltar : ObstacleBase
     }
     public override void OnInteract2(GridField field_data)
     {
-        base.OnInteract1(field_data);
+        base.OnInteract2(field_data);
         ResoursesDict.GetClass<BattleMain>().ApplyBaff(var2);
         ToggleOffParticles(field_data);
     }
     public override void OnInteract3(GridField field_data)
     {
-        base.OnInteract1(field_data);
+        base.OnInteract3(field_data);
         ResoursesDict.GetClass<BattleMain>().ApplyBaff(var3);
         ToggleOffParticles(field_data);
     }
